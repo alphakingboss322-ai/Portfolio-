@@ -1,0 +1,1220 @@
+<!DOCTYPE html>
+<html lang="de" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PortfolioPulse v6 – ETF & Krypto Tracker</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        body {
+            background-color: #090d16;
+            color: #f8fafc;
+        }
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: #0f172a; }
+        ::-webkit-scrollbar-thumb { background: #334155; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #475569; }
+        .glass-card {
+            background: rgba(15, 23, 42, 0.78);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(51, 65, 85, 0.65);
+        }
+    </style>
+</head>
+<body class="font-sans antialiased min-h-screen flex flex-col">
+
+    <!-- Top Navigation / Header -->
+    <header class="sticky top-0 z-30 glass-card border-b border-slate-800">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center shadow-lg shadow-blue-500/20">
+                    <i data-lucide="trending-up" class="w-5 h-5 text-white"></i>
+                </div>
+                <div>
+                    <h1 class="text-lg font-bold tracking-tight text-white">Portfolio<span class="text-blue-400">Pulse</span> <span class="text-xs font-medium text-slate-400 ml-1">v6</span></h1>
+                    <p class="text-[11px] text-slate-400" id="last-updated-text">Lokal gespeichert</p>
+                </div>
+            </div>
+
+            <!-- Action Buttons -->
+            <div class="flex items-center gap-2 flex-wrap">
+                <button onclick="exportTransactionsCSV()" class="text-xs sm:text-sm font-medium px-3 py-2 rounded-xl bg-emerald-600/15 text-emerald-400 border border-emerald-500/30 hover:bg-emerald-600/25 transition flex items-center gap-1.5" title="Alle Transaktionen als CSV herunterladen">
+                    <i data-lucide="download" class="w-4 h-4"></i>
+                    <span>CSV exportieren</span>
+                </button>
+                <button onclick="clearAllData()" class="text-xs sm:text-sm px-3 py-2 rounded-xl bg-slate-800/80 text-slate-300 border border-slate-700 hover:bg-red-500/15 hover:text-red-300 hover:border-red-500/30 transition flex items-center gap-1.5" title="Alle Transaktionen und Kursverläufe löschen">
+                    <i data-lucide="trash-2" class="w-4 h-4"></i>
+                    <span class="hidden md:inline">Daten löschen</span>
+                </button>
+                <button onclick="setEtfKey()" class="text-xs px-3 py-2 rounded-xl bg-slate-800 border border-slate-700">ETF-Key</button>
+                <button onclick="exportBackup()" class="text-xs px-3 py-2 rounded-xl bg-slate-800 border border-slate-700">Backup speichern</button>
+                <label class="text-xs px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 cursor-pointer">Backup laden<input type="file" accept=".json" class="hidden" onchange="importBackup(this)"></label>
+                <button onclick="openTransactionModal()" class="text-xs sm:text-sm font-medium px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white border border-slate-700 transition flex items-center gap-1.5">
+                    <i data-lucide="plus" class="w-4 h-4"></i>
+                    <span>Transaktion</span>
+                </button>
+                <button id="btn-refresh" onclick="refreshPrices()" class="text-xs sm:text-sm font-semibold px-4 py-2 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white shadow-lg shadow-blue-600/25 transition flex items-center gap-2 active:scale-95">
+                    <i data-lucide="refresh-cw" id="refresh-icon" class="w-4 h-4"></i>
+                    <span>Kurse aktualisieren</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Status Notification Banner -->
+    <div id="status-banner" class="hidden max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 mt-4">
+        <div id="status-banner-inner" class="rounded-xl px-4 py-3 text-sm flex items-start justify-between gap-3 border">
+            <div class="flex items-start gap-2.5">
+                <i id="status-icon" data-lucide="info" class="w-4 h-4 mt-0.5 shrink-0"></i>
+                <div id="status-message"></div>
+            </div>
+            <button onclick="hideStatus()" class="text-slate-400 hover:text-white"><i data-lucide="x" class="w-4 h-4"></i></button>
+        </div>
+    </div>
+
+    <!-- Main Dashboard -->
+    <main class="flex-1 max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+        <section class="glass-card rounded-2xl p-5">
+            <h2 class="text-xl font-bold text-white mb-4">Wertentwicklung</h2>
+            <div class="flex justify-between gap-3">
+                <div><div class="text-xs text-slate-300" id="wv-label">Wert aktuell</div><div class="text-2xl sm:text-3xl font-bold text-white" id="kpi-total-value">0,00 €</div></div>
+                <div class="text-right"><div class="text-xs text-slate-300">Zugeführtes Kapital</div><div class="text-lg sm:text-2xl text-slate-200" id="wv-invested">0,00 €</div></div>
+            </div>
+            <div class="text-sm mt-1" id="wv-diff"></div>
+            <div id="wv-chart" class="mt-4 select-none" style="touch-action:pan-y;cursor:crosshair"></div>
+            <div class="flex gap-2 mt-3" id="wv-ranges"></div>
+        </section>
+
+        <section class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <!-- Investiertes Kapital -->
+            <div class="glass-card rounded-2xl p-5 flex flex-col justify-between">
+                <div>
+                    <div class="flex items-center justify-between text-slate-400 text-xs font-medium uppercase tracking-wider mb-2">
+                        <span>Investiertes Kapital</span>
+                        <i data-lucide="piggy-bank" class="w-4 h-4 text-slate-400"></i>
+                    </div>
+                    <div class="text-2xl sm:text-3xl font-bold text-white tracking-tight" id="kpi-invested">0,00 €</div>
+                </div>
+                <div class="mt-4 text-xs text-slate-400" id="kpi-tx-count">0 Transaktionen erfasst</div>
+            </div>
+
+            <!-- Gewinn / Verlust -->
+            <div class="glass-card rounded-2xl p-5 flex flex-col justify-between">
+                <div>
+                    <div class="flex items-center justify-between text-slate-400 text-xs font-medium uppercase tracking-wider mb-2">
+                        <span>Gewinn / Verlust</span>
+                        <i data-lucide="activity" class="w-4 h-4 text-emerald-400"></i>
+                    </div>
+                    <div class="text-2xl sm:text-3xl font-bold tracking-tight" id="kpi-pnl-abs">0,00 €</div>
+                </div>
+                <div class="mt-4">
+                    <span class="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-0.5 rounded-full" id="kpi-pnl-badge">
+                        <span id="kpi-pnl-pct">0,00 %</span>
+                    </span>
+                </div>
+            </div>
+
+            <!-- Jährliche Rendite (CAGR) mit Zeitraum-Auswahl -->
+            <div class="glass-card rounded-2xl p-5 flex flex-col justify-between">
+                <div>
+                    <div class="flex items-center justify-between text-slate-400 text-xs font-medium uppercase tracking-wider mb-2 gap-2">
+                        <span>Rendite (p.a.)</span>
+                        <select id="cagr-period" onchange="renderPortfolio()" class="bg-slate-900 border border-slate-700 rounded-lg px-2 py-0.5 text-[11px] text-slate-200 focus:outline-none focus:border-blue-500">
+                            <option value="all" selected>Gesamt</option>
+                            <option value="1">1 Jahr</option>
+                            <option value="2">2 Jahre</option>
+                            <option value="3">3 Jahre</option>
+                            <option value="5">5 Jahre</option>
+                        </select>
+                    </div>
+                    <div class="text-2xl sm:text-3xl font-bold tracking-tight" id="kpi-cagr">0,00 %</div>
+                </div>
+                <div class="mt-4 text-xs text-slate-400" id="kpi-duration">Haltedauer: 0 Tage</div>
+            </div>
+        </section>
+
+        <!-- 2. 1-Million-€-Countdown (7% p.a.) -->
+        <section class="glass-card rounded-2xl p-5 sm:p-6 border border-indigo-500/30 bg-gradient-to-br from-slate-900/90 via-indigo-950/30 to-slate-900/90">
+            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+                <div class="space-y-2 flex-1">
+                    <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-500/15 border border-indigo-500/30 text-indigo-300 text-xs font-semibold">
+                        <i data-lucide="target" class="w-3.5 h-3.5"></i>
+                        <span>1.000.000 € Countdown (7,0 % p.a.)</span>
+                    </div>
+                    <h2 class="text-xl sm:text-2xl font-bold text-white" id="countdown-headline">Berechne Ziel...</h2>
+                    <p class="text-sm text-slate-400" id="countdown-subtext">Basierend auf deinem aktuellen Portfoliowert und der monatlichen Sparrate.</p>
+                </div>
+
+                <div class="flex items-center gap-3">
+                    <div class="bg-slate-950/70 border border-slate-800 rounded-xl px-4 py-3 text-center min-w-[82px]">
+                        <div class="text-2xl sm:text-3xl font-extrabold text-indigo-400" id="cd-years">--</div>
+                        <div class="text-[11px] uppercase tracking-wider text-slate-400 mt-0.5">Jahre</div>
+                    </div>
+                    <div class="text-slate-600 font-bold text-xl">:</div>
+                    <div class="bg-slate-950/70 border border-slate-800 rounded-xl px-4 py-3 text-center min-w-[82px]">
+                        <div class="text-2xl sm:text-3xl font-extrabold text-blue-400" id="cd-days">--</div>
+                        <div class="text-[11px] uppercase tracking-wider text-slate-400 mt-0.5">Tage</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="mt-5">
+                <div class="flex justify-between text-xs text-slate-400 mb-1.5">
+                    <span id="cd-target-date">Zieldatum: --</span>
+                    <span id="cd-progress-pct" class="font-semibold text-white">0,00 %</span>
+                </div>
+                <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden">
+                    <div id="cd-progress-bar" class="h-full bg-gradient-to-r from-blue-500 via-indigo-500 to-emerald-400 rounded-full transition-all duration-500" style="width: 0%"></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 4. FIRE- & Meilenstein-Tabelle -->
+        <section class="glass-card rounded-2xl p-5">
+            <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-4 mb-5">
+                <div>
+                    <div class="flex items-center gap-2">
+                        <i data-lucide="flame" class="w-5 h-5 text-orange-400"></i>
+                        <h3 class="text-base font-semibold text-white">FIRE- & Meilenstein-Tabelle (7 % p.a.)</h3>
+                    </div>
+                    <p class="text-xs text-slate-400 mt-1">Wann deine Freiheit erreicht ist und wann dein Portfolio mehr spart als du selbst (Crossover-Point)</p>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-3">
+                    <div class="bg-slate-950/60 border border-slate-800 rounded-xl px-3 py-2">
+                        <label for="fire-expenses" class="block text-[10px] uppercase tracking-wider text-slate-400 mb-0.5">Monatl. Ausgaben (€)</label>
+                        <input type="number" id="fire-expenses" min="100" step="100" oninput="onFireSettingsChange()" class="w-28 bg-transparent text-sm font-semibold text-white focus:outline-none">
+                    </div>
+                    <div class="bg-slate-950/60 border border-slate-800 rounded-xl px-3 py-2">
+                        <label for="fire-savings" class="block text-[10px] uppercase tracking-wider text-slate-400 mb-0.5">Monatl. Sparrate (€)</label>
+                        <input type="number" id="fire-savings" min="0" step="50" oninput="onFireSettingsChange()" class="w-28 bg-transparent text-sm font-semibold text-white focus:outline-none">
+                    </div>
+                </div>
+            </div>
+
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse text-sm">
+                    <thead>
+                        <tr class="border-b border-slate-800 text-xs uppercase tracking-wider text-slate-400">
+                            <th class="py-3 pr-4">Meilenstein</th>
+                            <th class="py-3 px-3">Erklärung</th>
+                            <th class="py-3 px-3 text-right">Zielbetrag</th>
+                            <th class="py-3 px-3 min-w-[160px]">Fortschritt</th>
+                            <th class="py-3 pl-3 text-right">Verbleibende Zeit</th>
+                        </tr>
+                    </thead>
+                    <tbody id="fire-table-body" class="divide-y divide-slate-800/60"></tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- 5. Aktuelle Positionen (mit Datum + manuellem Kurs + Speichern-Button) -->
+        <section class="glass-card rounded-2xl p-5">
+            <h3 class="text-base font-semibold text-white">Aktuelle Positionen</h3>
+            <p class="text-xs text-slate-400 mb-4">Trage für ETFs oder Krypto ein Datum und einen Kurs ein und klicke auf Speichern. Jeder Tageswert bleibt im Verlauf erhalten.</p>
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse text-sm">
+                    <thead>
+                        <tr class="border-b border-slate-800 text-xs uppercase tracking-wider text-slate-400">
+                            <th class="py-3 pr-4">Asset</th>
+                            <th class="py-3 px-3">Typ</th>
+                            <th class="py-3 px-3 text-right">Bestand</th>
+                            <th class="py-3 px-3 text-right">Ø Kaufkurs</th>
+                            <th class="py-3 px-3">Kurs & Datum speichern</th>
+                            <th class="py-3 px-3 text-right">Wert (€)</th>
+                            <th class="py-3 pl-3 text-right">G/V</th>
+                        </tr>
+                    </thead>
+                    <tbody id="holdings-table-body" class="divide-y divide-slate-800/60"></tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- 6. Transaktionshistorie -->
+        <section class="glass-card rounded-2xl p-5">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+                <div>
+                    <h3 class="text-base font-semibold text-white">Transaktionshistorie</h3>
+                    <p class="text-xs text-slate-400">Alle gespeicherten Käufe (lokal im Browser)</p>
+                </div>
+                <button onclick="openTransactionModal()" class="text-xs font-medium px-3 py-2 rounded-lg bg-blue-600/20 text-blue-400 border border-blue-500/30 hover:bg-blue-600/30 transition flex items-center gap-1.5 self-start sm:self-auto">
+                    <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                    <span>Neue Transaktion</span>
+                </button>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse text-sm">
+                    <thead>
+                        <tr class="border-b border-slate-800 text-xs uppercase tracking-wider text-slate-400">
+                            <th class="py-3 pr-4">Datum</th>
+                            <th class="py-3 px-3">Typ</th>
+                            <th class="py-3 px-3">Produkt</th>
+                            <th class="py-3 px-3 text-right">Anzahl</th>
+                            <th class="py-3 px-3 text-right">Kaufpreis (€)</th>
+                            <th class="py-3 px-3 text-right">Investiert (€)</th>
+                            <th class="py-3 pl-3 text-right">Löschen</th>
+                        </tr>
+                    </thead>
+                    <tbody id="transactions-table-body" class="divide-y divide-slate-800/60"></tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+
+    <!-- Footer -->
+    <footer class="border-t border-slate-800/80 py-5 mt-8">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
+            <div>Alle Daten liegen lokal in deinem Browser (localStorage).</div>
+            <div>Krypto-Kurse automatisch via CoinGecko, ETF-Kurse via Alpha Vantage.</div>
+        </div>
+    </footer>
+
+    <!-- Modal: Transaktion hinzufügen -->
+    <div id="transaction-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+        <div class="glass-card w-full max-w-lg rounded-2xl border border-slate-700 shadow-2xl overflow-hidden">
+            <div class="flex items-center justify-between px-6 py-4 border-b border-slate-800">
+                <h3 class="text-lg font-bold text-white">Transaktion hinzufügen</h3>
+                <button onclick="closeTransactionModal()" class="text-slate-400 hover:text-white p-1">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <form id="transaction-form" onsubmit="handleAddTransaction(event)" class="p-6 space-y-4">
+                <div class="relative">
+                    <label class="block text-xs font-medium text-slate-400 mb-1">Produkt suchen (z. B. FTSE, MSCI, Bitcoin)</label>
+                    <input type="text" id="tx-search" placeholder="Suchbegriff eingeben..." oninput="filterProducts(this.value)" onfocus="filterProducts(this.value)" autocomplete="off" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-blue-500">
+                    <div id="product-dropdown" class="hidden absolute left-0 right-0 mt-1 max-h-48 overflow-y-auto bg-slate-900 border border-slate-700 rounded-xl shadow-xl z-50 divide-y divide-slate-800"></div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-medium text-slate-400 mb-1">Typ *</label>
+                        <select id="tx-type" onchange="onTxTypeChange()" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-blue-500">
+                            <option value="etf">ETF / Aktie</option>
+                            <option value="crypto">Krypto</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-400 mb-1">Datum *</label>
+                        <input type="date" id="tx-date" required class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-blue-500">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-medium text-slate-400 mb-1" id="tx-symbol-label">Ticker / Symbol *</label>
+                        <input type="text" id="tx-symbol" required placeholder="z. B. VWCE.DE" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-blue-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-400 mb-1">Name *</label>
+                        <input type="text" id="tx-name" required placeholder="z. B. Vanguard FTSE All-World" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-blue-500">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-medium text-slate-400 mb-1">Kaufpreis pro Stück (€) *</label>
+                        <input type="number" id="tx-price" step="any" min="0.000001" required placeholder="z. B. 105.50" oninput="recalcFromPrice()" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-blue-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-400 mb-1">Stückzahl / Menge *</label>
+                        <input type="number" id="tx-quantity" step="any" min="0.00000001" required placeholder="z. B. 10" oninput="recalcFromQuantity()" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-blue-500">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-medium text-slate-400 mb-1">Investierter Betrag (€) – berechnet automatisch Stückzahl</label>
+                    <input type="number" id="tx-total" step="any" min="0.01" placeholder="z. B. 1055.00" oninput="recalcFromTotal()" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-blue-500">
+                </div>
+
+                <div class="flex items-center justify-end gap-3 pt-3 border-t border-slate-800">
+                    <button type="button" onclick="closeTransactionModal()" class="px-4 py-2 rounded-xl text-sm text-slate-300 hover:bg-slate-800 transition">Abbrechen</button>
+                    <button type="submit" class="px-5 py-2 rounded-xl text-sm font-semibold bg-blue-600 hover:bg-blue-500 text-white shadow-lg shadow-blue-600/20 transition">Speichern</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        // =================================================================
+        // PRODUKTDATENBANK (AUTOCOMPLETE)
+        // =================================================================
+        const PRODUCT_CATALOG = [
+            { type: 'etf', symbol: 'VWCE.DE', name: 'Vanguard FTSE All-World UCITS ETF (Acc)' },
+            { type: 'etf', symbol: 'EUNL.DE', name: 'iShares Core MSCI World UCITS ETF (Acc)' },
+            { type: 'etf', symbol: 'SXR8.DE', name: 'iShares Core S&P 500 UCITS ETF (Acc)' },
+            { type: 'etf', symbol: 'IS3N.DE', name: 'iShares Core MSCI EM IMI UCITS ETF (Acc)' },
+            { type: 'etf', symbol: 'PRAW.DE', name: 'Amundi Prime Global UCITS ETF (Acc)' },
+            { type: 'etf', symbol: 'VWRL.DE', name: 'Vanguard FTSE All-World UCITS ETF (Dist)' },
+            { type: 'etf', symbol: 'XDWD.DE', name: 'Xtrackers MSCI World UCITS ETF 1C' },
+            { type: 'etf', symbol: 'SXRV.DE', name: 'iShares NASDAQ 100 UCITS ETF (Acc)' },
+            { type: 'crypto', symbol: 'bitcoin', name: 'Bitcoin (BTC)' },
+            { type: 'crypto', symbol: 'ethereum', name: 'Ethereum (ETH)' },
+            { type: 'crypto', symbol: 'solana', name: 'Solana (SOL)' },
+            { type: 'crypto', symbol: 'cardano', name: 'Cardano (ADA)' },
+            { type: 'crypto', symbol: 'ripple', name: 'Ripple (XRP)' },
+            { type: 'crypto', symbol: 'polkadot', name: 'Polkadot (DOT)' },
+            { type: 'crypto', symbol: 'chainlink', name: 'Chainlink (LINK)' }
+        ];
+
+        const STORAGE_KEYS = {
+            tx: 'pp_v5_transactions',
+            priceHistory: 'pp_v5_priceHistory',
+            settings: 'pp_v5_settings'
+        };
+
+        const DEMO_TRANSACTIONS = [];
+        const DEMO_PRICE_HISTORY = {};
+
+        // =================================================================
+        // STATE
+        // =================================================================
+        let transactions = [];
+        // priceHistory: { [symbol]: { [YYYY-MM-DD]: price } }
+        let priceHistory = {};
+        let settings = { monthlyExpenses: 2200, monthlySavings: 600, lastUpdated: null };
+        let selectedPriceSymbol = '';
+
+        // =================================================================
+        // FORMATTER & DATUMSHELFER
+        // =================================================================
+        const eurFmt = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' });
+        const numFmt = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 6 });
+
+        const fmtEUR = v => eurFmt.format(Number.isFinite(v) ? v : 0);
+        const fmtPct = v => `${v > 0 ? '+' : ''}${(Number.isFinite(v) ? v : 0).toFixed(2).replace('.', ',')} %`;
+
+        function getTodayISO() {
+            const now = new Date();
+            const y = now.getFullYear();
+            const m = String(now.getMonth() + 1).padStart(2, '0');
+            const d = String(now.getDate()).padStart(2, '0');
+            return `${y}-${m}-${d}`;
+        }
+
+        function fmtDateDE(dateStr) {
+            if (!dateStr) return '--';
+            const dt = new Date(dateStr + 'T00:00:00');
+            return Number.isNaN(dt.getTime()) ? dateStr : dt.toLocaleDateString('de-DE');
+        }
+
+        function normalizeSymbol(type, rawSym) {
+            const s = String(rawSym || '').trim();
+            return type === 'crypto' ? s.toLowerCase() : s.toUpperCase();
+        }
+
+        // =================================================================
+        // STORAGE
+        // =================================================================
+        function loadAll() {
+            try {
+                const rawTx = localStorage.getItem(STORAGE_KEYS.tx);
+                transactions = rawTx ? JSON.parse(rawTx) : [...DEMO_TRANSACTIONS];
+
+                const rawPh = localStorage.getItem(STORAGE_KEYS.priceHistory);
+                priceHistory = rawPh ? JSON.parse(rawPh) : JSON.parse(JSON.stringify(DEMO_PRICE_HISTORY));
+
+                const rawSettings = localStorage.getItem(STORAGE_KEYS.settings);
+                if (rawSettings) settings = { ...settings, ...JSON.parse(rawSettings) };
+            } catch (e) {
+                transactions = [...DEMO_TRANSACTIONS];
+                priceHistory = JSON.parse(JSON.stringify(DEMO_PRICE_HISTORY));
+            }
+
+            // Stelle sicher, dass jeder Kaufkurs auch als Startpunkt in priceHistory existiert
+            for (const tx of transactions) {
+                ensurePriceEntry(tx.symbol, tx.date, Number(tx.price));
+            }
+
+            document.getElementById('fire-expenses').value = settings.monthlyExpenses;
+            document.getElementById('fire-savings').value = settings.monthlySavings;
+            updateLastUpdatedText();
+        }
+
+        function saveAll() {
+            localStorage.setItem(STORAGE_KEYS.tx, JSON.stringify(transactions));
+            localStorage.setItem(STORAGE_KEYS.priceHistory, JSON.stringify(priceHistory));
+            localStorage.setItem(STORAGE_KEYS.settings, JSON.stringify(settings));
+        }
+
+        function ensurePriceEntry(symbol, dateStr, price) {
+            if (!symbol || !dateStr || !Number.isFinite(price) || price <= 0) return;
+            if (!priceHistory[symbol]) priceHistory[symbol] = {};
+            if (typeof priceHistory[symbol][dateStr] !== 'number') {
+                priceHistory[symbol][dateStr] = price;
+            }
+        }
+
+        function setPriceForDate(symbol, dateStr, price) {
+            if (!symbol || !dateStr || !Number.isFinite(price) || price <= 0) return false;
+            if (!priceHistory[symbol]) priceHistory[symbol] = {};
+            priceHistory[symbol][dateStr] = price;
+            return true;
+        }
+
+        function getLatestPriceEntry(symbol, fallbackPrice = 0) {
+            const entries = priceHistory[symbol];
+            if (!entries) return { price: fallbackPrice, date: null };
+            const dates = Object.keys(entries).sort();
+            if (dates.length === 0) return { price: fallbackPrice, date: null };
+            const lastDate = dates[dates.length - 1];
+            return { price: Number(entries[lastDate]), date: lastDate };
+        }
+
+        function getPriceOnOrBefore(symbol, targetDate, fallbackPrice = 0) {
+            const entries = priceHistory[symbol];
+            if (!entries) return fallbackPrice;
+            const dates = Object.keys(entries).sort();
+            let chosen = null;
+            for (const d of dates) {
+                if (d <= targetDate) chosen = d;
+                else break;
+            }
+            if (chosen) return Number(entries[chosen]);
+            return fallbackPrice;
+        }
+
+        function updateLastUpdatedText() {
+            const el = document.getElementById('last-updated-text');
+            if (settings.lastUpdated) {
+                const d = new Date(settings.lastUpdated);
+                el.textContent = `Zuletzt aktualisiert: ${d.toLocaleDateString('de-DE')} um ${d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })} Uhr`;
+            } else {
+                el.textContent = 'Lokal gespeichert';
+            }
+        }
+
+        function clearAllData() {
+            if (!confirm('Wirklich alle Daten löschen?')) return;
+            transactions = [];
+            priceHistory = {};
+            settings.lastUpdated = null;
+            selectedPriceSymbol = '';
+            saveAll();
+            updateLastUpdatedText();
+            renderPortfolio();
+            showStatus('Alle Transaktionen und Kursverläufe wurden gelöscht.', 'info');
+        }
+
+        // =================================================================
+        // CSV EXPORT
+        // =================================================================
+        function exportTransactionsCSV() {
+            if (transactions.length === 0) {
+                showStatus('Keine Transaktionen zum Exportieren vorhanden.', 'warning');
+                return;
+            }
+
+            const headers = [
+                'Datum',
+                'Name',
+                'Ticker/ID',
+                'Typ',
+                'Anzahl',
+                'Kaufpreis pro Stück in EUR',
+                'Investiert in EUR'
+            ];
+
+            const escapeCSV = (val) => {
+                const s = String(val ?? '');
+                if (s.includes(';') || s.includes('"') || s.includes('\n')) {
+                    return `"${s.replace(/"/g, '""')}"`;
+                }
+                return s;
+            };
+
+            const fmtDeNumber = (num, decimals = 2) => {
+                if (!Number.isFinite(num)) return '0';
+                return num.toFixed(decimals).replace('.', ',');
+            };
+
+            const sorted = [...transactions].sort((a, b) => a.date.localeCompare(b.date));
+            const rows = sorted.map(tx => {
+                const qty = Number(tx.quantity);
+                const price = Number(tx.price);
+                return [
+                    escapeCSV(tx.date),
+                    escapeCSV(tx.name),
+                    escapeCSV(tx.symbol),
+                    escapeCSV(tx.type === 'crypto' ? 'Krypto' : 'ETF/Aktie'),
+                    escapeCSV(fmtDeNumber(qty, qty < 1 ? 6 : 4)),
+                    escapeCSV(fmtDeNumber(price, 2)),
+                    escapeCSV(fmtDeNumber(qty * price, 2))
+                ].join(';');
+            });
+
+            const csvContent = '\uFEFF' + [headers.join(';'), ...rows].join('\r\n');
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+
+            const today = getTodayISO();
+            const filename = `portfolio_transaktionen_${today}.csv`;
+
+            const link = document.createElement('a');
+            link.href = url;
+            link.setAttribute('download', filename);
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+
+            showStatus(`CSV exportiert: <strong>${filename}</strong> (${transactions.length} Transaktionen).`, 'success');
+        }
+
+        // =================================================================
+        // STATUS BANNER
+        // =================================================================
+        function showStatus(msg, variant = 'info') {
+            const banner = document.getElementById('status-banner');
+            const inner = document.getElementById('status-banner-inner');
+            const text = document.getElementById('status-message');
+            const icon = document.getElementById('status-icon');
+
+            inner.className = 'rounded-xl px-4 py-3 text-sm flex items-start justify-between gap-3 border ';
+            if (variant === 'success') {
+                inner.className += 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300';
+                icon.setAttribute('data-lucide', 'check-circle-2');
+            } else if (variant === 'warning') {
+                inner.className += 'bg-amber-500/10 border-amber-500/30 text-amber-300';
+                icon.setAttribute('data-lucide', 'alert-triangle');
+            } else if (variant === 'error') {
+                inner.className += 'bg-red-500/10 border-red-500/30 text-red-300';
+                icon.setAttribute('data-lucide', 'alert-circle');
+            } else {
+                inner.className += 'bg-blue-500/10 border-blue-500/30 text-blue-300';
+                icon.setAttribute('data-lucide', 'info');
+            }
+            text.innerHTML = msg;
+            banner.classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        function hideStatus() {
+            document.getElementById('status-banner').classList.add('hidden');
+        }
+
+        // =================================================================
+        // PORTFOLIO BERECHNUNGEN
+        // =================================================================
+        function computeHoldings() {
+            const map = {};
+            const sorted = [...transactions].sort((a, b) => a.date.localeCompare(b.date));
+
+            for (const tx of sorted) {
+                const sym = tx.symbol;
+                if (!map[sym]) {
+                    map[sym] = {
+                        symbol: sym,
+                        name: tx.name,
+                        type: tx.type,
+                        quantity: 0,
+                        investedCost: 0,
+                        avgBuyPrice: 0,
+                        lastBuyPrice: Number(tx.price)
+                    };
+                }
+                const h = map[sym];
+                h.name = tx.name;
+                h.lastBuyPrice = Number(tx.price);
+                const qty = Number(tx.quantity);
+                const price = Number(tx.price);
+                h.quantity += qty;
+                h.investedCost += qty * price;
+                h.avgBuyPrice = h.quantity > 0 ? h.investedCost / h.quantity : 0;
+            }
+
+            return Object.values(map)
+                .filter(h => h.quantity > 0.0000001)
+                .map(h => {
+                    const latest = getLatestPriceEntry(h.symbol, h.lastBuyPrice);
+                    const currentPrice = latest.price;
+                    const currentValue = h.quantity * currentPrice;
+                    const pnlAbs = currentValue - h.investedCost;
+                    const pnlPct = h.investedCost > 0 ? (pnlAbs / h.investedCost) * 100 : 0;
+                    const historyCount = Object.keys(priceHistory[h.symbol] || {}).length;
+                    return {
+                        ...h,
+                        currentPrice,
+                        priceDate: latest.date || getTodayISO(),
+                        historyCount,
+                        currentValue,
+                        pnlAbs,
+                        pnlPct
+                    };
+                });
+        }
+
+        function computeKPIs(holdings) {
+            const totalValue = holdings.reduce((s, h) => s + h.currentValue, 0);
+            const totalInvested = holdings.reduce((s, h) => s + h.investedCost, 0);
+            const etfValue = holdings.filter(h => h.type === 'etf').reduce((s, h) => s + h.currentValue, 0);
+            const cryptoValue = holdings.filter(h => h.type === 'crypto').reduce((s, h) => s + h.currentValue, 0);
+            const pnlAbs = totalValue - totalInvested;
+            const pnlPct = totalInvested > 0 ? (pnlAbs / totalInvested) * 100 : 0;
+
+            let earliest = null;
+            for (const tx of transactions) {
+                const d = new Date(tx.date + 'T00:00:00');
+                if (!Number.isNaN(d.getTime()) && (!earliest || d < earliest)) earliest = d;
+            }
+            const daysHeld = earliest ? Math.max(1, Math.floor((Date.now() - earliest.getTime()) / 86400000)) : 0;
+
+            const periodVal = document.getElementById('cagr-period').value;
+            const cagrYears = periodVal === 'all' ? (daysHeld / 365.25) : Number(periodVal);
+            let cagr = 0;
+            if (totalInvested > 0 && totalValue > 0 && cagrYears > 0.05) {
+                cagr = (Math.pow(totalValue / totalInvested, 1 / cagrYears) - 1) * 100;
+            } else {
+                cagr = pnlPct;
+            }
+
+            return { totalValue, totalInvested, etfValue, cryptoValue, pnlAbs, pnlPct, daysHeld, cagr };
+        }
+
+        // =================================================================
+        // MANUELLE KURS-SPEICHERUNG PRO TAG
+        // =================================================================
+        function saveManualPriceRow(symbol) {
+            const priceInput = document.getElementById(`price-input-${CSS.escape(symbol)}`);
+            const dateInput = document.getElementById(`date-input-${CSS.escape(symbol)}`);
+            if (!priceInput || !dateInput) return;
+
+            const price = parseFloat(priceInput.value);
+            const dateStr = dateInput.value || getTodayISO();
+
+            if (!Number.isFinite(price) || price <= 0) {
+                showStatus(`Bitte einen gültigen Kurs größer als 0 für <strong>${symbol}</strong> eingeben.`, 'error');
+                return;
+            }
+
+            setPriceForDate(symbol, dateStr, price);
+            selectedPriceSymbol = symbol;
+            settings.lastUpdated = new Date().toISOString();
+            saveAll();
+            updateLastUpdatedText();
+            renderPortfolio();
+            showStatus(`Kurs für <strong>${symbol}</strong> am <strong>${fmtDateDE(dateStr)}</strong> auf <strong>${fmtEUR(price)}</strong> gespeichert. Frühere Tage bleiben erhalten.`, 'success');
+        }
+
+        // =================================================================
+        // KRYPTO-KURSE AKTUALISIEREN (NUR AUF BUTTON-KLICK)
+        // =================================================================
+        function setEtfKey() {
+            const k = prompt('Kostenlosen API-Key von alphavantage.co/support/#api-key einfügen:', settings.avKey || '');
+            if (k === null) return;
+            settings.avKey = k.trim();
+            settings.etfDone = {};
+            saveAll();
+            refreshPrices();
+        }
+
+        let etfRunning = false;
+        async function refreshEtfPrices(auto) {
+            const etfs = computeHoldings().filter(h => h.type === 'etf');
+            if (!etfs.length || etfRunning) return;
+            if (!settings.avKey) {
+                showStatus('Für automatische ETF-Kurse einmal oben auf <strong>ETF-Key</strong> tippen.', 'info');
+                return;
+            }
+            etfRunning = true;
+            settings.etfDone = settings.etfDone || {};
+            const today = getTodayISO(), ok = [], failed = [];
+            let calls = 0;
+            for (const h of etfs) {
+                if (settings.etfDone[h.symbol] === today) continue;
+                // nur Xetra (EUR), sonst käme der Kurs evtl. in fremder Währung
+                if (!/\.DEX?$/.test(h.symbol)) { failed.push(`${h.symbol} (nur Ticker mit .DE)`); continue; }
+                if (calls++) await new Promise(r => setTimeout(r, 13000)); // Limit: 5 pro Minute
+                try {
+                    const sym = h.symbol.replace(/\.DE$/, '.DEX');
+                    const res = await fetch(`https://www.alphavantage.co/query?function=TIME_SERIES_DAILY&symbol=${encodeURIComponent(sym)}&apikey=${encodeURIComponent(settings.avKey)}`);
+                    const series = (await res.json())['Time Series (Daily)'];
+                    if (!series) throw new Error();
+                    for (const [d, v] of Object.entries(series)) ensurePriceEntry(h.symbol, d, Number(v['4. close']));
+                    settings.etfDone[h.symbol] = today;
+                    settings.lastUpdated = new Date().toISOString();
+                    ok.push(h.symbol);
+                    saveAll();
+                    updateLastUpdatedText();
+                    renderPortfolio();
+                } catch (e) { failed.push(h.symbol); }
+            }
+            etfRunning = false;
+            if (failed.length) showStatus(`Kein ETF-Kurs für: ${failed.join(', ')}. Key, Ticker oder Tageslimit (25) prüfen.`, 'warning');
+            else if (ok.length && !auto) showStatus(`ETF-Kurse aktualisiert: ${ok.join(', ')}`, 'success');
+        }
+
+        async function refreshPrices(auto = false) {
+            await refreshCryptoPrices(auto);
+            await refreshEtfPrices(auto);
+        }
+
+        async function refreshCryptoPrices(auto) {
+            const coins = computeHoldings().filter(h => h.type === 'crypto');
+            if (!coins.length) return;
+            const btn = document.getElementById('btn-refresh');
+            const icon = document.getElementById('refresh-icon');
+            btn.disabled = true;
+            icon.classList.add('animate-spin');
+            const today = getTodayISO();
+            const failed = [];
+            for (const h of coins) {
+                try {
+                    const res = await fetch(`https://api.coingecko.com/api/v3/coins/${encodeURIComponent(h.symbol)}/market_chart?vs_currency=eur&days=365&interval=daily`);
+                    if (!res.ok) throw new Error(res.status);
+                    const { prices } = await res.json();
+                    if (!prices.length) throw new Error('leer');
+                    // vorhandene Tageswerte behalten, nur Lücken füllen
+                    for (const [t, p] of prices) ensurePriceEntry(h.symbol, new Date(t).toISOString().slice(0, 10), p);
+                    setPriceForDate(h.symbol, today, prices[prices.length - 1][1]);
+                } catch (e) { failed.push(h.symbol); }
+            }
+            if (failed.length < coins.length) settings.lastUpdated = new Date().toISOString();
+            saveAll();
+            updateLastUpdatedText();
+            renderPortfolio();
+            btn.disabled = false;
+            icon.classList.remove('animate-spin');
+            if (failed.length) showStatus(`Kein Kurs für: ${failed.join(', ')}. Bitte später noch einmal versuchen.`, 'warning');
+            else if (!auto) showStatus('Krypto-Kurse und Verlauf aktualisiert.', 'success');
+        }
+
+        function exportBackup() {
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(new Blob([JSON.stringify({ transactions, priceHistory, settings: { ...settings, avKey: undefined, etfDone: undefined } })], { type: 'application/json' }));
+            a.download = `portfolio_backup_${getTodayISO()}.json`;
+            a.click();
+        }
+
+        async function importBackup(input) {
+            try {
+                const d = JSON.parse(await input.files[0].text());
+                if (!Array.isArray(d.transactions) || !d.priceHistory) throw new Error();
+                if (!confirm('Aktuelle Daten durch das Backup ersetzen?')) return;
+                transactions = d.transactions; priceHistory = d.priceHistory; settings = { ...settings, ...d.settings };
+                saveAll(); loadAll(); renderPortfolio();
+            } catch (e) { showStatus('Die Datei ist kein gültiges Backup.', 'error'); }
+            finally { input.value = ''; }
+        }
+
+        // =================================================================
+        // COUNTDOWN & FIRE-TABELLE (7% p.a.)
+        // =================================================================
+        function onFireSettingsChange() {
+            settings.monthlyExpenses = Math.max(0, parseFloat(document.getElementById('fire-expenses').value) || 0);
+            settings.monthlySavings = Math.max(0, parseFloat(document.getElementById('fire-savings').value) || 0);
+            saveAll();
+            const kpis = computeKPIs(computeHoldings());
+            renderCountdown(kpis.totalValue);
+            renderFireTable(kpis.totalValue);
+        }
+
+        function calcTimeToTarget(startValue, monthlySavings, target, annualRate = 0.07) {
+            if (target <= 0) return { reached: true, years: 0, days: 0, targetDate: new Date() };
+            if (startValue >= target) return { reached: true, years: 0, days: 0, targetDate: new Date() };
+            const dailyRate = Math.pow(1 + annualRate, 1 / 365.25) - 1;
+            const dailyContrib = (monthlySavings * 12) / 365.25;
+            if (startValue <= 0 && dailyContrib <= 0) return { impossible: true };
+
+            let bal = Math.max(0, startValue);
+            let totalDays = 0;
+            const maxDays = Math.ceil(365.25 * 100);
+            while (bal < target && totalDays < maxDays) {
+                bal = bal * (1 + dailyRate) + dailyContrib;
+                totalDays++;
+            }
+            const years = Math.floor(totalDays / 365.25);
+            const days = Math.round(totalDays - years * 365.25);
+            const targetDate = new Date();
+            targetDate.setDate(targetDate.getDate() + totalDays);
+            return { reached: false, impossible: false, years, days, targetDate };
+        }
+
+        function renderCountdown(totalValue) {
+            const target = 1000000;
+            const pct = Math.min(100, (totalValue / target) * 100);
+            document.getElementById('cd-progress-pct').textContent = `${pct.toFixed(2).replace('.', ',')} %`;
+            document.getElementById('cd-progress-bar').style.width = `${pct}%`;
+
+            const monthly = settings.monthlySavings || 0;
+            const res = calcTimeToTarget(totalValue, monthly, target, 0.07);
+            if (res.reached) {
+                document.getElementById('countdown-headline').textContent = '1.000.000 € erreicht';
+                document.getElementById('cd-years').textContent = '0';
+                document.getElementById('cd-days').textContent = '0';
+                document.getElementById('cd-target-date').textContent = 'Ziel bereits erreicht';
+            } else if (res.impossible) {
+                document.getElementById('countdown-headline').textContent = 'Startkapital oder Sparrate hinzufügen';
+                document.getElementById('cd-years').textContent = '--';
+                document.getElementById('cd-days').textContent = '--';
+                document.getElementById('cd-target-date').textContent = 'Zieldatum: --';
+            } else {
+                document.getElementById('countdown-headline').textContent = `Noch ${res.years} Jahre und ${res.days} Tage bis zur Million`;
+                document.getElementById('countdown-subtext').textContent = `Bei ${fmtEUR(totalValue)} Startwert, ${fmtEUR(monthly)}/Monat Sparrate und 7,0 % Rendite p.a.`;
+                document.getElementById('cd-years').textContent = res.years;
+                document.getElementById('cd-days').textContent = res.days;
+                document.getElementById('cd-target-date').textContent = `Zieldatum: ${res.targetDate.toLocaleDateString('de-DE')}`;
+            }
+        }
+
+        function renderFireTable(totalValue) {
+            const annualExpenses = (settings.monthlyExpenses || 0) * 12;
+            const annualSavings = (settings.monthlySavings || 0) * 12;
+
+            const regularFire = annualExpenses * 25;
+            const coastFire = regularFire / Math.pow(1.07, 25);
+            const leanFire = annualExpenses * 20;
+            const fatFire = annualExpenses * 35;
+            const crossoverPoint = annualSavings / 0.07;
+
+            const milestones = [
+                { name: 'Crossover-Point', desc: '7 % Portfoliorendite pro Jahr übersteigt eigene jährliche Sparrate', target: crossoverPoint, color: 'bg-cyan-500' },
+                { name: 'Coast FIRE', desc: 'Kapital, das in 25 Jahren ohne weitere Einzahlung zu Regular FIRE wächst', target: coastFire, color: 'bg-blue-500' },
+                { name: 'Lean FIRE', desc: '20-fache Jahresausgaben (minimalistische finanzielle Freiheit)', target: leanFire, color: 'bg-indigo-500' },
+                { name: 'Regular FIRE', desc: '25-fache Jahresausgaben (4-%-Regel)', target: regularFire, color: 'bg-emerald-500' },
+                { name: 'Fat FIRE', desc: '35-fache Jahresausgaben (erweiterter Lebensstandard)', target: fatFire, color: 'bg-purple-500' }
+            ];
+
+            const tbody = document.getElementById('fire-table-body');
+            tbody.innerHTML = milestones.map(m => {
+                const pct = m.target > 0 ? Math.min(100, (totalValue / m.target) * 100) : 0;
+                const res = calcTimeToTarget(totalValue, settings.monthlySavings || 0, m.target, 0.07);
+                let timeHtml = '--';
+                if (res.reached) {
+                    timeHtml = '<span class="text-emerald-400 font-semibold">Erreicht</span>';
+                } else if (!res.impossible) {
+                    timeHtml = `<span class="text-white font-medium">${res.years} J. ${res.days} T.</span>`;
+                }
+                return `
+                    <tr class="hover:bg-slate-800/40 transition">
+                        <td class="py-3.5 pr-4 font-semibold text-white whitespace-nowrap">${m.name}</td>
+                        <td class="py-3.5 px-3 text-xs text-slate-400">${m.desc}</td>
+                        <td class="py-3.5 px-3 text-right font-semibold text-white whitespace-nowrap">${fmtEUR(m.target)}</td>
+                        <td class="py-3.5 px-3">
+                            <div class="flex items-center gap-2">
+                                <div class="flex-1 h-2 bg-slate-800 rounded-full overflow-hidden">
+                                    <div class="h-full ${m.color} rounded-full transition-all duration-300" style="width:${pct}%"></div>
+                                </div>
+                                <span class="text-xs text-slate-300 w-12 text-right font-mono">${pct.toFixed(1)}%</span>
+                            </div>
+                        </td>
+                        <td class="py-3.5 pl-3 text-right whitespace-nowrap text-xs">${timeHtml}</td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        // =================================================================
+        // TAGESGENAUER PORTFOLIOVERLAUF AUS PRICEHISTORY & TRANSAKTIONEN
+        // =================================================================
+        function buildDailyHistorySeries() {
+            const today = getTodayISO();
+            const tx = [...transactions].sort((a, b) => a.date.localeCompare(b.date));
+            const out = [];
+            if (!tx.length) return out;
+            const qty = {}, last = {}, idx = {};
+            const hist = {};
+            let n = 0, invested = 0;
+            for (let t = Date.parse(tx[0].date); t <= Date.parse(today); t += 86400000) {
+                const d = new Date(t).toISOString().slice(0, 10);
+                while (n < tx.length && tx[n].date <= d) {
+                    const x = tx[n++];
+                    qty[x.symbol] = (qty[x.symbol] || 0) + Number(x.quantity);
+                    invested += x.quantity * x.price;
+                }
+                let value = 0;
+                for (const sym in qty) {
+                    if (!hist[sym]) { hist[sym] = Object.keys(priceHistory[sym] || {}).sort(); idx[sym] = 0; }
+                    while (idx[sym] < hist[sym].length && hist[sym][idx[sym]] <= d) last[sym] = priceHistory[sym][hist[sym][idx[sym]++]];
+                    value += qty[sym] * (last[sym] || 0);
+                }
+                out.push({ d, value, invested });
+            }
+            return out;
+        }
+
+        let wvRange = 0;
+        function renderValueChart() {
+            const all = buildDailyHistorySeries();
+            const data = wvRange ? all.slice(-wvRange - 1) : all;
+            const box = document.getElementById('wv-chart');
+            document.getElementById('wv-ranges').innerHTML = [['1M', 30], ['6M', 182], ['1J', 365], ['3J', 1095], ['Max', 0]].map(([l, v]) =>
+                `<button onclick="wvRange=${v};renderValueChart()" class="flex-1 py-1.5 rounded-lg text-xs font-semibold ${v === wvRange ? 'bg-teal-500/20 text-teal-300' : 'bg-slate-800 text-slate-400'}">${l}</button>`).join('');
+
+            const show = i => {
+                const p = data[i] || { d: getTodayISO(), value: 0, invested: 0 };
+                const diff = p.value - p.invested;
+                document.getElementById('wv-label').textContent = `Wert am ${fmtDateDE(p.d)}${p.d === getTodayISO() ? ' (Aktuell)' : ''}`;
+                document.getElementById('kpi-total-value').textContent = fmtEUR(p.value);
+                document.getElementById('wv-invested').textContent = fmtEUR(p.invested);
+                const el = document.getElementById('wv-diff');
+                el.textContent = `${diff >= 0 ? '+' : ''}${fmtEUR(diff)} (${fmtPct(p.invested ? diff / p.invested * 100 : 0)})`;
+                el.className = `text-sm mt-1 ${diff >= 0 ? 'text-emerald-400' : 'text-red-400'}`;
+            };
+            show(data.length - 1);
+            if (!data.length) { box.innerHTML = '<p class="py-16 text-center text-sm text-slate-500">Füge deine erste Transaktion hinzu, dann erscheint hier dein Verlauf.</p>'; box.onpointermove = box.onpointerdown = box.onpointerleave = null; return; }
+
+            const W = box.clientWidth || 340, H = 260, top = 22, bottom = H - 24;
+            const max = Math.max(1, ...data.map(p => Math.max(p.value, p.invested)));
+            const x = i => data.length > 1 ? i / (data.length - 1) * W : W / 2;
+            const y = v => bottom - v / max * (bottom - top);
+            const line = data.map((p, i) => `${i ? 'L' : 'M'}${x(i)},${y(p.value)}`).join('');
+            const step = data.map((p, i) => i ? `H${x(i)}V${y(p.invested)}` : `M0,${y(p.invested)}`).join('');
+            const axis = [0, 1, 2, 3].map(k => {
+                const p = data[Math.round(k / 3 * (data.length - 1))];
+                const label = new Date(p.d + 'T00:00:00').toLocaleDateString('de-DE', data.length > 120 ? { month: 'short', year: '2-digit' } : { day: 'numeric', month: 'short' });
+                return `<text x="${k / 3 * W}" y="${H - 6}" text-anchor="${k === 0 ? 'start' : k === 3 ? 'end' : 'middle'}">${label}</text>`;
+            }).join('');
+            box.innerHTML = `<svg width="100%" height="${H}" viewBox="0 0 ${W} ${H}" fill="#94a3b8" font-size="11">
+                ${[0, 1, 2, 3].map(k => `<line x1="0" x2="${W}" y1="${y(max * k / 3)}" y2="${y(max * k / 3)}" stroke="#334155" stroke-dasharray="6 8"/>`).join('')}
+                <text x="${W}" y="12" text-anchor="end">${fmtEUR(max)}</text>${axis}
+                <path d="${step}" fill="none" stroke="#9ca3af" stroke-width="2.5"/>
+                <path d="${line}" fill="none" stroke="#14b8a6" stroke-width="2.5" stroke-linejoin="round"/>
+                <g id="wv-cursor" visibility="hidden"><line y1="${top}" y2="${bottom}" stroke="#e2e8f0"/><circle r="5" fill="#9ca3af"/><circle r="6" fill="#14b8a6" stroke="#fff" stroke-width="2"/></g></svg>`;
+
+            const cur = box.querySelector('#wv-cursor');
+            const move = e => {
+                const r = box.getBoundingClientRect();
+                const i = Math.round(Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)) * (data.length - 1));
+                const [l, c1, c2] = cur.children;
+                l.setAttribute('x1', x(i)); l.setAttribute('x2', x(i));
+                c1.setAttribute('cx', x(i)); c1.setAttribute('cy', y(data[i].invested));
+                c2.setAttribute('cx', x(i)); c2.setAttribute('cy', y(data[i].value));
+                cur.setAttribute('visibility', 'visible');
+                show(i);
+            };
+            box.onpointerdown = box.onpointermove = move;
+            box.onpointerleave = () => { cur.setAttribute('visibility', 'hidden'); show(data.length - 1); };
+        }
+        window.addEventListener('resize', () => renderValueChart());
+
+        // =================================================================
+        // RENDER PORTFOLIO
+        // =================================================================
+        function renderPortfolio() {
+            const holdings = computeHoldings();
+            const kpis = computeKPIs(holdings);
+
+            document.getElementById('kpi-invested').textContent = fmtEUR(kpis.totalInvested);
+            document.getElementById('kpi-tx-count').textContent = `${transactions.length} Transaktion${transactions.length === 1 ? '' : 'en'} erfasst`;
+
+            const pos = kpis.pnlAbs >= 0;
+            const pnlEl = document.getElementById('kpi-pnl-abs');
+            pnlEl.textContent = (pos ? '+' : '') + fmtEUR(kpis.pnlAbs);
+            pnlEl.className = `text-2xl sm:text-3xl font-bold tracking-tight ${pos ? 'text-emerald-400' : 'text-red-400'}`;
+            const badge = document.getElementById('kpi-pnl-badge');
+            badge.className = `inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-0.5 rounded-full ${pos ? 'bg-emerald-500/15 text-emerald-400' : 'bg-red-500/15 text-red-400'}`;
+            document.getElementById('kpi-pnl-pct').textContent = fmtPct(kpis.pnlPct);
+
+            const cagrEl = document.getElementById('kpi-cagr');
+            cagrEl.textContent = fmtPct(kpis.cagr);
+            cagrEl.className = `text-2xl sm:text-3xl font-bold tracking-tight ${kpis.cagr >= 0 ? 'text-emerald-400' : 'text-red-400'}`;
+            document.getElementById('kpi-duration').textContent = `Haltedauer: ${kpis.daysHeld} Tage`;
+
+            renderCountdown(kpis.totalValue);
+            renderFireTable(kpis.totalValue);
+            renderValueChart();
+
+            // Holdings Table
+            const hBody = document.getElementById('holdings-table-body');
+            const todayISO = getTodayISO();
+            if (holdings.length === 0) {
+                hBody.innerHTML = '<tr><td colspan="7" class="py-6 text-center text-slate-500">Keine Positionen vorhanden.</td></tr>';
+            } else {
+                hBody.innerHTML = holdings.map(h => {
+                    const isPos = h.pnlAbs >= 0;
+                    const badgeCls = h.type === 'etf' ? 'bg-blue-500/15 text-blue-400 border-blue-500/30' : 'bg-orange-500/15 text-orange-400 border-orange-500/30';
+                    const safeId = CSS.escape(h.symbol);
+                    return `<tr class="hover:bg-slate-800/40">
+                        <td class="py-3 pr-4"><div class="font-semibold text-white">${h.symbol}</div><div class="text-xs text-slate-400">${h.name}</div></td>
+                        <td class="py-3 px-3"><span class="text-[11px] font-medium px-2 py-0.5 rounded-full border ${badgeCls}">${h.type === 'etf' ? 'ETF/Aktie' : 'Krypto'}</span></td>
+                        <td class="py-3 px-3 text-right font-mono text-xs text-slate-300">${numFmt.format(h.quantity)}</td>
+                        <td class="py-3 px-3 text-right text-slate-300">${fmtEUR(h.avgBuyPrice)}</td>
+                        <td class="py-3 px-3">
+                            <div class="flex flex-wrap items-center gap-1.5">
+                                <input type="date" id="date-input-${safeId}" value="${todayISO}" class="bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs text-slate-200 focus:outline-none focus:border-blue-500">
+                                <input type="number" step="any" id="price-input-${safeId}" value="${h.currentPrice}" class="w-24 bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-right text-xs text-white focus:outline-none focus:border-blue-500">
+                                <button type="button" onclick="saveManualPriceRow('${h.symbol.replace(/'/g, "\\'")}')" class="px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-medium transition">Speichern</button>
+                            </div>
+                            <div class="text-[10px] text-slate-500 mt-1">Letzter Kurs: ${fmtEUR(h.currentPrice)} am ${fmtDateDE(h.priceDate)} (${h.historyCount} Tage)</div>
+                        </td>
+                        <td class="py-3 px-3 text-right font-semibold text-white">${fmtEUR(h.currentValue)}</td>
+                        <td class="py-3 pl-3 text-right"><div class="font-semibold ${isPos ? 'text-emerald-400' : 'text-red-400'}">${isPos ? '+' : ''}${fmtEUR(h.pnlAbs)}</div><div class="text-xs ${isPos ? 'text-emerald-500' : 'text-red-500'}">${fmtPct(h.pnlPct)}</div></td>
+                    </tr>`;
+                }).join('');
+            }
+
+            // Transactions Table
+            const tBody = document.getElementById('transactions-table-body');
+            if (transactions.length === 0) {
+                tBody.innerHTML = '<tr><td colspan="7" class="py-6 text-center text-slate-500">Noch keine Transaktionen.</td></tr>';
+            } else {
+                const sorted = [...transactions].sort((a, b) => b.date.localeCompare(a.date));
+                tBody.innerHTML = sorted.map(tx => `
+                    <tr class="hover:bg-slate-800/40">
+                        <td class="py-3 pr-4 text-xs text-slate-300">${fmtDateDE(tx.date)}</td>
+                        <td class="py-3 px-3 text-xs text-slate-400">${tx.type === 'etf' ? 'ETF/Aktie' : 'Krypto'}</td>
+                        <td class="py-3 px-3"><span class="font-medium text-white">${tx.symbol}</span> <span class="text-xs text-slate-400">${tx.name}</span></td>
+                        <td class="py-3 px-3 text-right font-mono text-xs text-slate-300">${numFmt.format(tx.quantity)}</td>
+                        <td class="py-3 px-3 text-right text-slate-300">${fmtEUR(tx.price)}</td>
+                        <td class="py-3 px-3 text-right font-medium text-white">${fmtEUR(tx.quantity * tx.price)}</td>
+                        <td class="py-3 pl-3 text-right"><button onclick="deleteTransaction('${tx.id}')" class="text-slate-500 hover:text-red-400 p-1"><i data-lucide="trash-2" class="w-4 h-4"></i></button></td>
+                    </tr>`).join('');
+            }
+            lucide.createIcons();
+        }
+
+        // =================================================================
+        // MODAL & AUTOCOMPLETE
+        // =================================================================
+        function openTransactionModal() {
+            document.getElementById('transaction-modal').classList.remove('hidden');
+            const dateInput = document.getElementById('tx-date');
+            if (!dateInput.value) dateInput.value = getTodayISO();
+            onTxTypeChange();
+        }
+
+        function closeTransactionModal() {
+            document.getElementById('transaction-modal').classList.add('hidden');
+            document.getElementById('product-dropdown').classList.add('hidden');
+        }
+
+        function onTxTypeChange() {
+            const type = document.getElementById('tx-type').value;
+            const lbl = document.getElementById('tx-symbol-label');
+            const inp = document.getElementById('tx-symbol');
+            if (type === 'crypto') {
+                lbl.textContent = 'CoinGecko-ID *';
+                inp.placeholder = 'z. B. bitcoin, ethereum';
+            } else {
+                lbl.textContent = 'Ticker / Symbol *';
+                inp.placeholder = 'z. B. VWCE.DE';
+            }
+        }
+
+        function filterProducts(query) {
+            const dd = document.getElementById('product-dropdown');
+            const q = (query || '').trim().toLowerCase();
+            const matches = PRODUCT_CATALOG.filter(p =>
+                p.name.toLowerCase().includes(q) || p.symbol.toLowerCase().includes(q)
+            ).slice(0, 8);
+
+            if (matches.length === 0) {
+                dd.classList.add('hidden');
+                return;
+            }
+            dd.innerHTML = matches.map(p => `
+                <button type="button" onclick="selectProduct('${p.symbol}')" class="w-full text-left px-3 py-2 hover:bg-slate-800 transition flex items-center justify-between gap-2">
+                    <div>
+                        <div class="text-xs font-semibold text-white">${p.symbol}</div>
+                        <div class="text-[11px] text-slate-400 truncate max-w-[300px]">${p.name}</div>
+                    </div>
+                    <span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 uppercase">${p.type}</span>
+                </button>
+            `).join('');
+            dd.classList.remove('hidden');
+        }
+
+        function selectProduct(symbol) {
+            const p = PRODUCT_CATALOG.find(item => item.symbol === symbol);
+            if (!p) return;
+            document.getElementById('tx-type').value = p.type;
+            document.getElementById('tx-symbol').value = p.symbol;
+            document.getElementById('tx-name').value = p.name;
+            document.getElementById('tx-search').value = '';
+            document.getElementById('product-dropdown').classList.add('hidden');
+            onTxTypeChange();
+        }
+
+        function recalcFromQuantity() {
+            const p = parseFloat(document.getElementById('tx-price').value);
+            const q = parseFloat(document.getElementById('tx-quantity').value);
+            if (Number.isFinite(p) && Number.isFinite(q)) {
+                document.getElementById('tx-total').value = (p * q).toFixed(2);
+            }
+        }
+
+        function recalcFromTotal() {
+            const p = parseFloat(document.getElementById('tx-price').value);
+            const t = parseFloat(document.getElementById('tx-total').value);
+            if (Number.isFinite(p) && p > 0 && Number.isFinite(t)) {
+                document.getElementById('tx-quantity').value = (t / p).toFixed(6);
+            }
+        }
+
+        function recalcFromPrice() {
+            const q = parseFloat(document.getElementById('tx-quantity').value);
+            if (Number.isFinite(q)) recalcFromQuantity();
+            else recalcFromTotal();
+        }
+
+        function handleAddTransaction(e) {
+            e.preventDefault();
+            const type = document.getElementById('tx-type').value;
+            const rawSym = document.getElementById('tx-symbol').value.trim();
+            const symbol = normalizeSymbol(type, rawSym);
+            const name = document.getElementById('tx-name').value.trim();
+            const date = document.getElementById('tx-date').value;
+            const price = parseFloat(document.getElementById('tx-price').value);
+            const quantity = parseFloat(document.getElementById('tx-quantity').value);
+
+            if (!symbol || !name || !date || !Number.isFinite(price) || price <= 0 || !Number.isFinite(quantity) || quantity <= 0) {
+                showStatus('Bitte alle Pflichtfelder gültig ausfüllen.', 'error');
+                return;
+            }
+
+            transactions.push({ id: 'tx-' + Date.now(), type, symbol, name, date, price, quantity });
+            ensurePriceEntry(symbol, date, price);
+            selectedPriceSymbol = symbol;
+
+            saveAll();
+            document.getElementById('transaction-form').reset();
+            closeTransactionModal();
+            renderPortfolio();
+            showStatus(`Transaktion für <strong>${symbol}</strong> hinzugefügt und Positionen sowie Diagramme aktualisiert.`, 'success');
+        }
+
+        function deleteTransaction(id) {
+            transactions = transactions.filter(t => t.id !== id);
+            saveAll();
+            renderPortfolio();
+        }
+
+        // =================================================================
+        // INIT
+        // =================================================================
+        window.addEventListener('DOMContentLoaded', () => {
+            loadAll();
+            renderPortfolio();
+            const lu = settings.lastUpdated;
+            if (!lu || new Date(lu).toDateString() !== new Date().toDateString()) refreshCryptoPrices(true).then(() => refreshEtfPrices(true));
+            else refreshEtfPrices(true);
+            document.addEventListener('click', (e) => {
+                if (!e.target.closest('#tx-search') && !e.target.closest('#product-dropdown')) {
+                    document.getElementById('product-dropdown').classList.add('hidden');
+                }
+            });
+            lucide.createIcons();
+        });
+    </script>
+</body>
+</html>
